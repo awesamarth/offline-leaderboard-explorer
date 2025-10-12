@@ -1,103 +1,353 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useEffect } from "react";
+import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { useAuth } from "@offline-protocol/id-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
+
+interface User {
+  id: number;
+  email: string;
+  username: string;
+  walletAddress: string | null;
+  verified: boolean;
+  referralCode: string;
+  totalPoints: number;
+  deactivated: boolean;
+  farcasterId: string | null;
+  coinbaseWallet: string | null;
+  worldId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface LeaderboardData {
+  data: {
+    selfRank: number;
+    totalUsers: number;
+    users: User[];
+  };
+}
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const { user } = useAuth();
+  const [data, setData] = useState<LeaderboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterWorldId, setFilterWorldId] = useState(false);
+  const [filterWallet, setFilterWallet] = useState(false);
+  const [filterCornball, setFilterCornball] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const limit = 100;
+
+  useEffect(() => {
+    fetchLeaderboard();
+  }, [page]);
+
+  const fetchLeaderboard = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(
+        `/api/leaderboard?page=${page}&limit=${limit}`
+      );
+      const result = await response.json();
+      setData(result);
+    } catch (error) {
+      console.error("Failed to fetch leaderboard:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredUsers = data?.data.users.filter((user) => {
+    // Search filter
+    if (
+      searchQuery &&
+      !user.username.toLowerCase().includes(searchQuery.toLowerCase())
+    ) {
+      return false;
+    }
+
+    // WorldID filter
+    if (filterWorldId && !user.worldId) {
+      return false;
+    }
+
+    // Wallet filter
+    if (filterWallet && !user.walletAddress) {
+      return false;
+    }
+
+    // Cornball filter (hide Farcaster users)
+    if (filterCornball && user.farcasterId) {
+      return false;
+    }
+
+    return true;
+  });
+
+  const percentile = data?.data.selfRank
+    ? ((1 - data.data.selfRank / data.data.totalUsers) * 100).toFixed(2)
+    : "0";
+
+  const totalPages = data?.data.totalUsers
+    ? Math.ceil(data.data.totalUsers / limit)
+    : 1;
+
+  const truncateAddress = (address: string | null) => {
+    if (!address) return "N/A";
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  if (loading && !data) {
+    return (
+      <div className="container mx-auto px-4 py-8 flex items-center justify-center min-h-[60vh]">
+        <p className="text-muted-foreground">Loading leaderboard...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8 space-y-8">
+      {/* Stats Card - Only show if user is logged in */}
+      {user && (
+        <div className="rounded-lg border border-blue-500/20 bg-gradient-to-br from-blue-500/5 to-transparent p-6 space-y-2">
+          <h2 className="text-lg font-semibold text-blue-600 dark:text-blue-400">Your Stats</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <p className="text-sm text-muted-foreground">Your Rank</p>
+              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                #{data?.data.selfRank.toLocaleString()}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Total Users</p>
+              <p className="text-2xl font-bold">
+                {data?.data.totalUsers.toLocaleString()}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Percentile</p>
+              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">Top {percentile}%</p>
+            </div>
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+      )}
+
+      {/* Search and Filters */}
+      <div className="space-y-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by username..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        </div>
+
+        <div className="flex flex-wrap gap-4">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox
+              checked={filterWorldId}
+              onCheckedChange={(checked) =>
+                setFilterWorldId(checked as boolean)
+              }
+            />
+            <span className="text-sm">WorldID Verified</span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox
+              checked={filterWallet}
+              onCheckedChange={(checked) => setFilterWallet(checked as boolean)}
+            />
+            <span className="text-sm">Wallet Connected</span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox
+              checked={filterCornball}
+              onCheckedChange={(checked) =>
+                setFilterCornball(checked as boolean)
+              }
+            />
+            <span className="text-sm">Hide Farcaster Users</span>
+          </label>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="rounded-lg border overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="border-b bg-muted/50">
+              <tr>
+                <th className="px-4 py-3 text-left text-sm font-medium">
+                  Rank
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium">
+                  Username
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium">
+                  Points
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium">
+                  Wallet
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium">
+                  Joined
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredUsers?.map((user, index) => {
+                const rank = (page - 1) * limit + index + 1;
+                return (
+                  <tr
+                    key={user.id}
+                    onClick={() => setSelectedUser(user)}
+                    className="border-b hover:bg-muted/30 cursor-pointer transition-colors"
+                  >
+                    <td className="px-4 py-3 text-sm">#{rank}</td>
+                    <td className="px-4 py-3 text-sm font-medium">
+                      {user.username}
+                    </td>
+                    <td className="px-4 py-3 text-sm">
+                      {user.totalPoints.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-sm font-mono">
+                      {truncateAddress(user.walletAddress)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      {formatDate(user.createdAt)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {filteredUsers?.length === 0 && (
+          <div className="p-8 text-center text-muted-foreground">
+            No users found matching your filters.
+          </div>
+        )}
+      </div>
+
+      {/* Pagination */}
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          Showing {(page - 1) * limit + 1}-
+          {Math.min(page * limit, data?.data.totalUsers || 0)} of{" "}
+          {data?.data.totalUsers.toLocaleString()} users
+        </p>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page === 1 || loading}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+
+          <span className="text-sm px-2">
+            Page {page} of {totalPages.toLocaleString()}
+          </span>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages || loading}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* User Detail Modal */}
+      <Dialog open={!!selectedUser} onOpenChange={() => setSelectedUser(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{selectedUser?.username}</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-muted-foreground">Total Points</p>
+              <p className="text-lg font-semibold">
+                {selectedUser?.totalPoints.toLocaleString()}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-sm text-muted-foreground">Wallet Address</p>
+              <p className="text-sm font-mono break-all">
+                {selectedUser?.walletAddress || "Not connected"}
+              </p>
+              {selectedUser?.walletAddress && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() =>
+                    navigator.clipboard.writeText(
+                      selectedUser.walletAddress || ""
+                    )
+                  }
+                >
+                  Copy Address
+                </Button>
+              )}
+            </div>
+
+            <div>
+              <p className="text-sm text-muted-foreground">Joined</p>
+              <p className="text-sm">
+                {selectedUser && formatDate(selectedUser.createdAt)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-sm text-muted-foreground">Verification</p>
+              <div className="space-y-1 mt-1">
+                <p className="text-sm">
+                  Email: {selectedUser?.verified ? "Verified" : "Not verified"}
+                </p>
+                <p className="text-sm">
+                  WorldID: {selectedUser?.worldId ? "Verified" : "Not verified"}
+                </p>
+                <p className="text-sm">
+                  Farcaster:{" "}
+                  {selectedUser?.farcasterId ? "Connected" : "Not connected"}
+                </p>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

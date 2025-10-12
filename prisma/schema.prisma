@@ -1,0 +1,36 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int      @id
+  email         String   @unique
+  username      String   @unique
+  walletAddress String?
+  verified      Boolean  @default(false)
+  referralCode  String
+  totalPoints   Int
+  deactivated   Boolean  @default(false)
+  farcasterId   String?
+  coinbaseWallet String?
+  worldId       String?
+  createdAt     DateTime
+  updatedAt     DateTime
+
+  // Calculated fields
+  rank          Int?
+  percentile    Float?
+
+  @@index([totalPoints(sort: Desc)])
+  @@index([username])
+  @@index([rank])
+}
