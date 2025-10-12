@@ -9,10 +9,7 @@ async function fetchLeaderboardPage(page: number) {
 
   const response = await fetch(`${API_URL}?page=${page}&limit=${LIMIT}`, {
     headers: {
-      "Content-Type": "application/json",
-    },
-    // @ts-ignore - Add DNS resolution hint
-    family: 4, // Force IPv4
+      "Content-Type": "application/json"    },
   });
 
   if (!response.ok) {

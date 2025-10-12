@@ -13,7 +13,7 @@ datasource db {
 
 model User {
   id            Int      @id
-  username      String?  @unique
+  username      String?
   walletAddress String?
   verified      Json?
   referralCode  String?
