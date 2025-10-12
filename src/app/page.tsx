@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 
 interface User {
   id: number;
-  email: string;
   username: string;
   walletAddress: string | null;
   verified: boolean;
@@ -27,6 +26,8 @@ interface User {
   worldId: string | null;
   createdAt: string;
   updatedAt: string;
+  rank: number | null;
+  percentile: number | null;
 }
 
 interface LeaderboardData {
@@ -47,19 +48,38 @@ export default function Home() {
   const [filterWallet, setFilterWallet] = useState(false);
   const [filterCornball, setFilterCornball] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [myRank, setMyRank] = useState<{
+    rank: number | null;
+    percentile: number | null;
+    totalPoints: number | null;
+  } | null>(null);
 
   const limit = 100;
 
   useEffect(() => {
     fetchLeaderboard();
-  }, [page]);
+  }, [page, searchQuery, filterWorldId, filterWallet, filterCornball]);
+
+  useEffect(() => {
+    if (user?.username) {
+      fetchMyRank();
+    }
+  }, [user]);
 
   const fetchLeaderboard = async () => {
     setLoading(true);
     try {
-      const response = await fetch(
-        `/api/leaderboard?page=${page}&limit=${limit}`
-      );
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: limit.toString(),
+      });
+
+      if (searchQuery) params.append("search", searchQuery);
+      if (filterWorldId) params.append("worldId", "true");
+      if (filterWallet) params.append("wallet", "true");
+      if (filterCornball) params.append("cornball", "true");
+
+      const response = await fetch(`/api/leaderboard?${params.toString()}`);
       const result = await response.json();
       setData(result);
     } catch (error) {
@@ -69,38 +89,28 @@ export default function Home() {
     }
   };
 
-  const filteredUsers = data?.data.users.filter((user) => {
-    // Search filter
-    if (
-      searchQuery &&
-      !user.username.toLowerCase().includes(searchQuery.toLowerCase())
-    ) {
-      return false;
+  const fetchMyRank = async () => {
+    if (!user?.username) return;
+
+    try {
+      const response = await fetch(`/api/user/rank?username=${user.username}`);
+      const result = await response.json();
+      if (result.data) {
+        setMyRank({
+          rank: result.data.rank,
+          percentile: result.data.percentile,
+          totalPoints: result.data.totalPoints,
+        });
+      }
+    } catch (error) {
+      console.error("Failed to fetch user rank:", error);
     }
+  };
 
-    // WorldID filter
-    if (filterWorldId && !user.worldId) {
-      return false;
-    }
+  // No need for client-side filtering anymore - API handles it
+  const filteredUsers = data?.data?.users || [];
 
-    // Wallet filter
-    if (filterWallet && !user.walletAddress) {
-      return false;
-    }
-
-    // Cornball filter (hide Farcaster users)
-    if (filterCornball && user.farcasterId) {
-      return false;
-    }
-
-    return true;
-  });
-
-  const percentile = data?.data.selfRank
-    ? ((1 - data.data.selfRank / data.data.totalUsers) * 100).toFixed(2)
-    : "0";
-
-  const totalPages = data?.data.totalUsers
+  const totalPages = data?.data?.totalUsers
     ? Math.ceil(data.data.totalUsers / limit)
     : 1;
 
@@ -127,26 +137,28 @@ export default function Home() {
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
-      {/* Stats Card - Only show if user is logged in */}
-      {user && (
+      {/* Stats Card - Only show if user is logged in and rank is available */}
+      {user && myRank && (
         <div className="rounded-lg border border-blue-500/20 bg-gradient-to-br from-blue-500/5 to-transparent p-6 space-y-2">
           <h2 className="text-lg font-semibold text-blue-600 dark:text-blue-400">Your Stats</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <p className="text-sm text-muted-foreground">Your Rank</p>
               <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                #{data?.data.selfRank.toLocaleString()}
+                #{myRank.rank?.toLocaleString()}
               </p>
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Total Users</p>
+              <p className="text-sm text-muted-foreground">Your Points</p>
               <p className="text-2xl font-bold">
-                {data?.data.totalUsers.toLocaleString()}
+                {myRank.totalPoints?.toLocaleString()}
               </p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Percentile</p>
-              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">Top {percentile}%</p>
+              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                Top {myRank.percentile?.toFixed(2)}%
+              </p>
             </div>
           </div>
         </div>
@@ -190,7 +202,7 @@ export default function Home() {
                 setFilterCornball(checked as boolean)
               }
             />
-            <span className="text-sm">Hide Farcaster Users</span>
+            <span className="text-sm">🚫 Anti-Cornball Filter</span>
           </label>
         </div>
       </div>
@@ -219,8 +231,8 @@ export default function Home() {
               </tr>
             </thead>
             <tbody>
-              {filteredUsers?.map((user, index) => {
-                const rank = (page - 1) * limit + index + 1;
+              {filteredUsers?.map((user) => {
+                const rank = user.rank || (page - 1) * limit + 1;
                 return (
                   <tr
                     key={user.id}
@@ -255,12 +267,23 @@ export default function Home() {
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          Showing {(page - 1) * limit + 1}-
-          {Math.min(page * limit, data?.data.totalUsers || 0)} of{" "}
-          {data?.data.totalUsers.toLocaleString()} users
-        </p>
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-muted-foreground">
+            Showing {(page - 1) * limit + 1}-
+            {Math.min(page * limit, data?.data?.totalUsers || 0)} of{" "}
+            {data?.data?.totalUsers?.toLocaleString() || 0} users
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Snapshot taken: {new Date().toLocaleDateString("en-US", {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+        </div>
 
         <div className="flex items-center gap-2">
           <Button
@@ -268,6 +291,7 @@ export default function Home() {
             size="sm"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1 || loading}
+            className="hover:cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -281,6 +305,7 @@ export default function Home() {
             size="sm"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page === totalPages || loading}
+            className="hover:cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -311,7 +336,7 @@ export default function Home() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mt-2"
+                  className="mt-2 hover:cursor-pointer"
                   onClick={() =>
                     navigator.clipboard.writeText(
                       selectedUser.walletAddress || ""
@@ -333,9 +358,6 @@ export default function Home() {
             <div>
               <p className="text-sm text-muted-foreground">Verification</p>
               <div className="space-y-1 mt-1">
-                <p className="text-sm">
-                  Email: {selectedUser?.verified ? "Verified" : "Not verified"}
-                </p>
                 <p className="text-sm">
                   WorldID: {selectedUser?.worldId ? "Verified" : "Not verified"}
                 </p>

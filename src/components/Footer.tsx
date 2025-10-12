@@ -21,7 +21,7 @@ export default function Footer() {
                 href="https://offlineprotocol.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-foreground hover:text-primary transition-colors"
+                className="font-medium text-foreground hover:text-primary hover:cursor-pointer transition-colors"
               >
                 Offline Protocol
               </Link>
@@ -34,7 +34,7 @@ export default function Footer() {
               href="https://x.com/OfflineProtocol"
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 rounded-md hover:bg-accent transition-colors"
+              className="p-2 rounded-md hover:bg-accent hover:cursor-pointer transition-colors"
               aria-label="Twitter"
             >
               <svg
@@ -51,7 +51,7 @@ export default function Footer() {
               href="https://github.com/Offline-Protocol"
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 rounded-md hover:bg-accent transition-colors"
+              className="p-2 rounded-md hover:bg-accent hover:cursor-pointer transition-colors"
               aria-label="GitHub"
             >
               <Github className="h-5 w-5" />
@@ -61,7 +61,7 @@ export default function Footer() {
               href="https://www.linkedin.com/company/offlineprotocol"
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 rounded-md hover:bg-accent transition-colors"
+              className="p-2 rounded-md hover:bg-accent hover:cursor-pointer transition-colors"
               aria-label="LinkedIn"
             >
               <Linkedin className="h-5 w-5" />
@@ -71,7 +71,7 @@ export default function Footer() {
               href="https://www.instagram.com/offlineprotocol"
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 rounded-md hover:bg-accent transition-colors"
+              className="p-2 rounded-md hover:bg-accent hover:cursor-pointer transition-colors"
               aria-label="Instagram"
             >
               <Instagram className="h-5 w-5" />
@@ -81,7 +81,7 @@ export default function Footer() {
               href="https://t.me/offlineprotocol"
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 rounded-md hover:bg-accent transition-colors"
+              className="p-2 rounded-md hover:bg-accent hover:cursor-pointer transition-colors"
               aria-label="Telegram"
             >
               <Send className="h-5 w-5" />

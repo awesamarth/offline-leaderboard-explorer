@@ -13,18 +13,17 @@ datasource db {
 
 model User {
   id            Int      @id
-  email         String   @unique
-  username      String   @unique
+  username      String?  @unique
   walletAddress String?
-  verified      Boolean  @default(false)
-  referralCode  String
+  verified      Json?
+  referralCode  String?
   totalPoints   Int
-  deactivated   Boolean  @default(false)
-  farcasterId   String?
+  deactivated   Json?
+  farcasterId   Json?
   coinbaseWallet String?
   worldId       String?
-  createdAt     DateTime
-  updatedAt     DateTime
+  createdAt     String
+  updatedAt     String
 
   // Calculated fields
   rank          Int?
